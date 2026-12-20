@@ -83,7 +83,7 @@ code{overflow-wrap:anywhere;font-size:14px}
     <span>To read Hermes's usage file and show the meter in your menu bar, the app needs your permission.</span>
     <button class="primary" id="allow" type="button">Allow access</button>
   </div>
-  <div class="note" id="problem" hidden><span id="problemText"></span></div>
+  <div class="note" id="problem" hidden><span id="problemText"></span><button id="manage" type="button" hidden>Open permissions</button></div>
 
   <div class="grid" id="cards"></div>
 
@@ -445,15 +445,35 @@ async function boot() {
     const st = await desktop.permissions.state().catch(() => ({}));
     if (st["full-access"] === "granted") return startLive();
     rows = sample().map((r) => ({ ...r, pid: classify(r) })); render();
-    if (st["full-access"] === "unavailable") { $("problem").hidden = false; $("problemText").textContent = "This copy of the app can't get file access. Make sure you installed it from your own Claude account, then reopen it."; return; }
     $("setup").hidden = false;
-    $("allow").onclick = async () => {
-      try {
-        const r = await desktop.permissions.request(["full-access", "menu-bar", "notifications"]);
-        if (r["full-access"] === "granted") startLive();
-        else { $("problem").hidden = false; $("problemText").textContent = "File access wasn't allowed, so the meter can't read Hermes. You can turn it on in the app's Permissions."; }
-      } catch (e) { $("problem").hidden = false; $("problemText").textContent = "Couldn't ask for access: " + e.message; }
+    const say = (text, manage) => { $("problem").hidden = false; $("problemText").textContent = text; $("manage").hidden = !manage; };
+    const recheck = async () => {
+      if (live) return;
+      const s = await desktop.permissions.state().catch(() => ({}));
+      if (s["full-access"] === "granted") { $("problem").hidden = true; startLive(); }
+      return s;
     };
+    const explain = (fa) => {
+      if (fa === "denied") say("File access is turned off for this app. Click Open permissions, turn on Full access, then close that window.", true);
+      else if (fa === "prompt") say("No permission window appeared. Click Open permissions and turn on Full access.", true);
+      else say("The app is still loading its latest version. Wait a few seconds, then click Allow access again. If it keeps happening, quit the app (Cmd+Q) and reopen it.", true);
+    };
+    $("allow").onclick = async () => {
+      $("problem").hidden = true;
+      let fa;
+      try { fa = (await desktop.permissions.request(["full-access"]))["full-access"]; }
+      catch (e) { say("Couldn't ask for access (" + e.message + "). Click Open permissions and turn on Full access.", true); return; }
+      if (fa !== "granted") return explain(fa);
+      await desktop.permissions.request(["menu-bar", "notifications"]).catch(() => {});
+      startLive();
+    };
+    $("manage").onclick = async () => {
+      try { await desktop.permissions.manage(); } catch (e) { say("Couldn't open permissions (" + e.message + "). Use the app's menu at the top of the screen and choose Permissions.", false); return; }
+      const s = await recheck();
+      if (!live && s) explain(s["full-access"]);
+    };
+    addEventListener("focus", recheck);
+    if (st["full-access"] === "denied") explain("denied");
     return;
   }
   await loadSettings();
