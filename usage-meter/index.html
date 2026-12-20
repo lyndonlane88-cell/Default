@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI usage meter</title>
+<meta name="claude:search" content="A desktop usage meter for AI subscriptions used through the Hermes agent. It reads Hermes's local usage database and shows requests and tokens for ChatGPT, Claude and Grok against limits you set, with a menu bar readout, rolling windows and a seven-day chart. Like a battery or data-plan meter for AI chat quotas.">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access", "menu-bar", "notifications"]}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0d14,#e9ecf7);--mute:light-dark(#5a6072,#9aa1b8);--zone:light-dark(#eef2ff,#131a30);--line:light-dark(#d6dcf0,#253055);--cobalt:#1240e0;--warn:#e8590c;--over:#d6243a;--gpt:light-dark(#0f8a6a,#3cc79f);--cl:light-dark(#c2501f,#f08a5d);--gk:light-dark(#1b1f2b,#d9def0);--ot:light-dark(#7a46d8,#a98bf0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Space Grotesk",Inter,system-ui,sans-serif;font-weight:600}
+header{background:var(--cobalt);color:#fff;padding:14px max(4vw,16px) 16px;app-region:drag;-webkit-app-region:drag}
+header .row{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;max-width:1240px;margin:0 auto;padding-top:18px}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.05;margin:0}
+header p{margin:0;font-size:14px;opacity:.9}
+header button,header a{app-region:no-drag;-webkit-app-region:no-drag}
+main{max-width:1240px;margin:0 auto;padding:18px max(4vw,16px) 40px}
+.note{background:var(--zone);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:16px;font-size:15px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.note[hidden]{display:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--bg);display:flex;flex-direction:column;gap:12px}
+.card h2{margin:0;font-size:20px;display:flex;align-items:center;gap:8px;justify-content:space-between}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block;margin-right:8px;flex:none}
+.meter{display:grid;gap:6px}
+.meter .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.big{font-size:40px;line-height:1}
+.sub{font-size:14px;color:var(--mute)}
+.bar{height:12px;border-radius:6px;background:var(--zone);overflow:hidden;border:1px solid var(--line)}
+.bar i{display:block;height:100%;border-radius:6px}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;align-items:end;height:54px}
+.days div{display:flex;flex-direction:column;justify-content:flex-end;height:100%;align-items:stretch}
+.days i{display:block;border-radius:3px 3px 0 0;min-height:2px}
+.days span{font-size:13px;color:var(--mute);text-align:center}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--zone);color:var(--ink);cursor:pointer}
+button.primary{background:var(--cobalt);color:#fff;border-color:var(--cobalt)}
+header button{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.35);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #ffb020;outline-offset:2px}
+.link{background:none;border:0;padding:0 4px;min-height:44px;color:var(--cobalt);text-decoration:underline}
+:root[data-theme=dark] .link{color:#8fa8ff}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .link{color:#8fa8ff}}
+section{margin-top:26px}
+section h2{font-size:22px;margin:0 0 10px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-weight:600;color:var(--mute)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);padding:20px;width:min(520px,calc(100vw - 32px))}
+dialog::backdrop{background:rgba(5,8,20,.5)}
+dialog h2{margin:0 0 6px;font-size:22px}
+.lim{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end;margin-top:10px}
+label{font-size:14px;color:var(--mute);display:grid;gap:4px}
+input,select{font:inherit;font-size:16px;min-height:44px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+.acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:16px}
+.err{color:var(--over)}
+footer{margin-top:28px;font-size:14px;color:var(--mute);max-width:75ch}
+code{overflow-wrap:anywhere;font-size:14px}
+@media(max-width:520px){.lim{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <h1>AI usage meter</h1>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <p id="stamp">Loading…</p>
+      <button id="refresh" type="button">Refresh</button>
+    </div>
+  </div>
+</header>
+<main>
+  <div class="note" id="install" hidden>
+    <span id="installText">This is sample data. Install the app to read your own Hermes usage.</span>
+    <button class="primary" id="installBtn" type="button" hidden>Install as Mac app</button>
+  </div>
+  <div class="note" id="setup" hidden>
+    <span>To read Hermes's usage file and show the meter in your menu bar, the app needs your permission.</span>
+    <button class="primary" id="allow" type="button">Allow access</button>
+  </div>
+  <div class="note" id="problem" hidden><span id="problemText"></span></div>
+
+  <div class="grid" id="cards"></div>
+
+  <section>
+    <h2>Models in the last 24 hours</h2>
+    <div class="scroll"><table id="models"><thead><tr><th>Model</th><th>Provider</th><th class="n">Requests</th><th class="n">Tokens</th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section>
+    <h2>Settings</h2>
+    <div class="lim" style="grid-template-columns:minmax(0,1fr) auto">
+      <label>Hermes database<input id="dbPath" type="text" spellcheck="false" value="~/.hermes/state.db"></label>
+      <button id="savePath" type="button">Save</button>
+    </div>
+    <label style="display:flex;gap:10px;align-items:center;margin-top:10px;color:var(--ink)"><input id="profiles" type="checkbox" style="width:22px;min-height:22px" checked><span>Also count Hermes profiles in <code>~/.hermes/profiles</code></span></label>
+    <label style="display:flex;gap:10px;align-items:center;margin-top:4px;color:var(--ink)"><input id="notify" type="checkbox" style="width:22px;min-height:22px" checked><span>Notify me at 80% and 100% of a limit</span></label>
+  </section>
+
+  <footer>
+    <p>How this works: Hermes records every request's model, provider and tokens in its local database. The meter reads that file (read-only) once a minute. It never signs in to OpenAI, Anthropic or xAI, so the limits are the ones you set here, not the providers' own counters. Usage is grouped by Hermes session, so a long session that crosses the start of a window counts fully inside it.</p>
+  </footer>
+</main>
+
+<dialog id="dlg">
+  <form method="dialog" id="dlgForm">
+    <h2 id="dlgTitle">Limits</h2>
+    <p class="sub" style="margin:0">Set the allowance your plan gives you, or leave the limit empty to just count usage. You can add a second window, such as a weekly cap.</p>
+    <div id="dlgRows"></div>
+    <button type="button" class="link" id="addRow">Add a window</button>
+    <div class="acts"><button type="button" id="cancel">Cancel</button><button class="primary" id="saveLim" type="submit">Save limits</button></div>
+  </form>
+</dialog>
+
+<script type="module">
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = (n) => n >= 1e9 ? (n / 1e9).toFixed(1) + "B" : n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e4 ? Math.round(n / 1e3) + "k" : n >= 1e3 ? (n / 1e3).toFixed(1) + "k" : String(Math.round(n));
+
+const PROVIDERS = [
+  { id: "gpt", name: "ChatGPT", short: "GPT", color: "var(--gpt)" },
+  { id: "cl", name: "Claude", short: "CL", color: "var(--cl)" },
+  { id: "gk", name: "Grok", short: "GK", color: "var(--gk)" },
+  { id: "ot", name: "Other", short: "OT", color: "var(--ot)" },
+];
+const WINDOWS = [[1, "1 hour"], [2, "2 hours"], [3, "3 hours"], [5, "5 hours"], [8, "8 hours"], [24, "24 hours"], [168, "7 days"], [720, "30 days"]];
+const wName = (h) => (WINDOWS.find((w) => w[0] === h) || [h, h + " hours"])[1];
+
+const DEFAULTS = {
+  dbPath: "~/.hermes/state.db", profiles: true, notify: true,
+  limits: {
+    gpt: [{ hours: 5, unit: "requests", limit: null }],
+    cl: [{ hours: 5, unit: "requests", limit: null }, { hours: 168, unit: "requests", limit: null }],
+    gk: [{ hours: 2, unit: "requests", limit: null }],
+    ot: [{ hours: 24, unit: "requests", limit: null }],
+  },
+};
+
+function classify(r) {
+  const p = (r.billing_provider || "").toLowerCase(), u = (r.billing_base_url || "").toLowerCase(), m = (r.model || "").toLowerCase();
+  if (/codex|openai|chatgpt/.test(p) || /chatgpt\.com|openai\.com/.test(u)) return "gpt";
+  if (/anthropic|claude/.test(p) || /anthropic\.com/.test(u)) return "cl";
+  if (/xai|grok/.test(p) || /x\.ai/.test(u)) return "gk";
+  if (/claude|opus|sonnet|haiku|fable/.test(m)) return "cl";
+  if (/grok/.test(m)) return "gk";
+  if (/gpt|astra|codex|^o\d/.test(m)) return "gpt";
+  return "ot";
+}
+
+let desktop = null, settings = structuredClone(DEFAULTS), rows = [], live = false, timer = null, trayOn = false, notifyOn = false;
+const alerted = {};
+
+/* ---------- settings ---------- */
+const SETTINGS_FILE = "~/.config/ai-usage-meter/settings.json";
+async function loadSettings() {
+  let raw = null;
+  try { if (desktop?.fs && await desktop.fs.exists(SETTINGS_FILE)) raw = await desktop.fs.readFile(SETTINGS_FILE, "utf8"); } catch {}
+  if (!raw) try { raw = localStorage.getItem("ai-usage-meter"); } catch {}
+  if (raw) try { const s = JSON.parse(raw); settings = { ...structuredClone(DEFAULTS), ...s, limits: { ...structuredClone(DEFAULTS.limits), ...(s.limits || {}) } }; } catch {}
+  $("dbPath").value = settings.dbPath; $("profiles").checked = settings.profiles; $("notify").checked = settings.notify;
+}
+async function saveSettings() {
+  const raw = JSON.stringify(settings, null, 2);
+  try { localStorage.setItem("ai-usage-meter", raw); } catch {}
+  try { if (desktop?.fs) { await desktop.fs.mkdir("~/.config/ai-usage-meter", { recursive: true }); await desktop.fs.writeFile(SETTINGS_FILE, raw, "utf8"); } } catch (e) { console.error(e); }
+}
+
+/* ---------- reading Hermes ---------- */
+const SQL_MODEL = "SELECT model, billing_provider, billing_base_url, api_call_count AS calls, input_tokens + output_tokens + cache_read_tokens + cache_write_tokens AS tokens, last_seen AS ts FROM session_model_usage WHERE last_seen >= SINCE";
+const SQL_SESS = "SELECT model, billing_provider, billing_base_url, COALESCE(api_call_count, message_count, 0) AS calls, input_tokens + output_tokens + cache_read_tokens + cache_write_tokens AS tokens, COALESCE(ended_at, started_at) AS ts FROM sessions WHERE COALESCE(ended_at, started_at) >= SINCE";
+const q = (s) => "'" + String(s).replace(/'/g, "'\\''") + "'";
+
+async function expand(p) {
+  if (p.startsWith("~/")) return (await desktop.os.homedir()) + p.slice(1);
+  return p;
+}
+async function dbFiles() {
+  const files = [await expand(settings.dbPath.trim() || DEFAULTS.dbPath)];
+  if (settings.profiles) {
+    const base = files[0].replace(/\/state\.db$/, "") + "/profiles";
+    try {
+      for (const e of await desktop.fs.readdir(base)) if (e.isDirectory) {
+        const f = base + "/" + e.name + "/state.db";
+        if (await desktop.fs.exists(f)) files.push(f);
+      }
+    } catch {}
+  }
+  return files;
+}
+async function query(file, sql) {
+  const r = await desktop.childProcess.exec("/usr/bin/sqlite3 -readonly -json " + q(file) + " " + q(sql), { timeout: 20000 });
+  if (r.code !== 0) throw new Error((r.stderr || "sqlite3 failed").trim());
+  const out = r.stdout.trim();
+  return out ? JSON.parse(out) : [];
+}
+async function readHermes() {
+  const since = Math.floor(Date.now() / 1000) - 31 * 86400;
+  const out = [], problems = [];
+  const files = await dbFiles();
+  for (const f of files) {
+    if (!(await desktop.fs.exists(f))) { problems.push("No Hermes database at " + f + ". Check the path in Settings."); continue; }
+    try { out.push(...await query(f, SQL_MODEL.replace("SINCE", since))); }
+    catch (e) {
+      if (/no such table/i.test(e.message)) {
+        try { out.push(...await query(f, SQL_SESS.replace("SINCE", since))); } catch (e2) { problems.push("Couldn't read " + f + ": " + e2.message); }
+      } else problems.push("Couldn't read " + f + ": " + e.message);
+    }
+  }
+  return { out, problems };
+}
+
+/* ---------- sample data for the browser preview ---------- */
+function sample() {
+  const now = Date.now() / 1000, out = [];
+  const models = [["astra-6.3", "openai-codex", "https://chatgpt.com/backend-api/codex", 9], ["claude-opus-5-5", "anthropic", "https://api.anthropic.com", 7], ["grok-4.7", "xai", "https://api.x.ai/v1", 4]];
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let h = 0; h < 24 * 8; h += 1.5) models.forEach(([m, p, u, w]) => {
+    if (rnd() < 0.45) out.push({ model: m, billing_provider: p, billing_base_url: u, calls: Math.round(rnd() * w + 1), tokens: Math.round((rnd() * 40 + 8) * 1000), ts: now - h * 3600 - rnd() * 3000 });
+  });
+  return out;
+}
+
+/* ---------- maths ---------- */
+function usage(pid, hours) {
+  const since = Date.now() / 1000 - hours * 3600;
+  let calls = 0, tokens = 0;
+  for (const r of rows) if (r.pid === pid && r.ts >= since) { calls += r.calls || 0; tokens += r.tokens || 0; }
+  return { requests: calls, tokens };
+}
+function days(pid) {
+  const out = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - i);
+    const a = d.getTime() / 1000, b = a + 86400;
+    let c = 0; for (const r of rows) if (r.pid === pid && r.ts >= a && r.ts < b) c += r.calls || 0;
+    out.push({ label: d.toLocaleDateString(undefined, { weekday: "narrow" }), c });
+  }
+  return out;
+}
+
+/* ---------- render ---------- */
+function render() {
+  const present = new Set(rows.map((r) => r.pid));
+  const list = PROVIDERS.filter((p) => p.id !== "ot" || present.has("ot"));
+  const trayParts = [];
+  $("cards").innerHTML = list.map((p) => {
+    const meters = (settings.limits[p.id] || []).map((l, i) => {
+      const u = usage(p.id, l.hours)[l.unit];
+      const pct = l.limit ? Math.round((u / l.limit) * 100) : null;
+      if (i === 0) trayParts.push(p.short + " " + (pct === null ? fmt(u) : pct + "%"));
+      if (pct !== null) maybeAlert(p, l, pct);
+      const col = pct === null ? p.color : pct >= 100 ? "var(--over)" : pct >= 80 ? "var(--warn)" : p.color;
+      const width = pct === null ? 0 : Math.min(100, pct);
+      return `<div class="meter"><div class="top"><span class="big">${pct === null ? esc(fmt(u)) : pct + "%"}</span><span class="sub">${esc(wName(l.hours))}, rolling</span></div>
+        <div class="bar" role="img" aria-label="${esc(p.name)} ${pct === null ? "no limit set" : pct + " percent of limit"}"><i style="width:${width}%;background:${col}"></i></div>
+        <span class="sub">${esc(fmt(u))} ${esc(l.unit)}${l.limit ? " of " + esc(fmt(l.limit)) : " · no limit set"}</span></div>`;
+    }).join("");
+    const d = days(p.id), max = Math.max(1, ...d.map((x) => x.c));
+    const t24 = usage(p.id, 24);
+    return `<article class="card"><h2><span><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</span><button type="button" class="link" data-edit="${p.id}">Limits</button></h2>
+      ${meters || '<span class="sub">No windows set.</span>'}
+      <span class="sub">Last 24 hours: ${esc(fmt(t24.requests))} requests · ${esc(fmt(t24.tokens))} tokens</span>
+      <div class="days" aria-label="Requests per day, last 7 days">${d.map((x) => `<div title="${x.c} requests"><i style="height:${Math.round((x.c / max) * 38)}px;background:${p.color}"></i><span>${esc(x.label)}</span></div>`).join("")}</div>
+    </article>`;
+  }).join("");
+
+  const since = Date.now() / 1000 - 86400, agg = {};
+  for (const r of rows) if (r.ts >= since) {
+    const k = r.model + "|" + r.pid;
+    (agg[k] ||= { model: r.model || "unknown", pid: r.pid, c: 0, t: 0 });
+    agg[k].c += r.calls || 0; agg[k].t += r.tokens || 0;
+  }
+  const mrows = Object.values(agg).sort((a, b) => b.c - a.c);
+  $("models").tBodies[0].innerHTML = mrows.length ? mrows.map((m) => `<tr><td>${esc(m.model)}</td><td>${esc(PROVIDERS.find((p) => p.id === m.pid).name)}</td><td class="n">${esc(fmt(m.c))}</td><td class="n">${esc(fmt(m.t))}</td></tr>`).join("") : '<tr><td colspan="4" class="sub">No requests through Hermes in the last 24 hours.</td></tr>';
+
+  $("stamp").textContent = (live ? "Updated " : "Sample data · ") + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  if (trayOn) setTray(trayParts.join(" "));
+}
+
+function setTray(title) {
+  const menu = PROVIDERS.filter((p) => settings.limits[p.id]?.length && (p.id !== "ot" || rows.some((r) => r.pid === "ot"))).map((p) => {
+    const l = settings.limits[p.id][0], u = usage(p.id, l.hours)[l.unit];
+    return { label: `${p.name}: ${fmt(u)} ${l.unit} / ${wName(l.hours)}${l.limit ? ` (${Math.round((u / l.limit) * 100)}%)` : ""}`, enabled: false };
+  });
+  menu.push({ type: "separator" }, { label: "Open meter", click: () => desktop.window.show() }, { label: "Refresh now", click: () => tick() });
+  desktop.tray.set({ title: title.slice(0, 30) || "AI", toolTip: "AI usage from Hermes", menu }).catch((e) => { console.error(e); trayOn = false; });
+}
+
+function maybeAlert(p, l, pct) {
+  if (!live || !notifyOn || !settings.notify) return;
+  const k = p.id + l.hours, level = pct >= 100 ? 100 : pct >= 80 ? 80 : 0, prev = alerted[k] ?? level;
+  alerted[k] = level;
+  if (level > prev) desktop.notification.show({ body: `${p.name} is at ${pct}% of your ${wName(l.hours)} limit (${fmt(l.limit)} ${l.unit}).` }).catch(() => {});
+}
+
+/* ---------- refresh loop ---------- */
+async function tick() {
+  if (!live) { rows = sample().map((r) => ({ ...r, pid: classify(r) })); render(); return; }
+  const { out, problems } = await readHermes().catch((e) => ({ out: [], problems: [e.message] }));
+  rows = out.map((r) => ({ ...r, ts: Number(r.ts) || 0, pid: classify(r) }));
+  $("problem").hidden = !problems.length;
+  $("problemText").textContent = problems.join(" ");
+  render();
+}
+
+/* ---------- limits dialog ---------- */
+let editing = null;
+function rowHtml(l, i) {
+  return `<div class="lim" data-i="${i}">
+    <label>Window<select data-k="hours">${WINDOWS.map(([h, n]) => `<option value="${h}"${h === l.hours ? " selected" : ""}>${n}</option>`).join("")}</select></label>
+    <label>Count<select data-k="unit"><option value="requests"${l.unit === "requests" ? " selected" : ""}>Requests</option><option value="tokens"${l.unit === "tokens" ? " selected" : ""}>Tokens</option></select></label>
+    <label>Limit<input data-k="limit" type="number" min="1" inputmode="numeric" placeholder="None" value="${l.limit ?? ""}"></label>
+    <button type="button" class="link" data-del="${i}" aria-label="Remove this window">Remove</button></div>`;
+}
+function openDlg(pid) {
+  editing = { pid, list: structuredClone(settings.limits[pid] || []) };
+  $("dlgTitle").textContent = PROVIDERS.find((p) => p.id === pid).name + " limits";
+  drawDlg(); $("dlg").showModal();
+}
+function readDlg() {
+  editing.list = [...$("dlgRows").querySelectorAll(".lim")].map((el) => {
+    const v = (k) => el.querySelector(`[data-k=${k}]`).value;
+    const n = parseInt(v("limit"), 10);
+    return { hours: +v("hours"), unit: v("unit"), limit: n > 0 ? n : null };
+  });
+}
+function drawDlg() { $("dlgRows").innerHTML = editing.list.map(rowHtml).join(""); }
+
+$("cards").addEventListener("click", (e) => { const b = e.target.closest("[data-edit]"); if (b) openDlg(b.dataset.edit); });
+$("dlgRows").addEventListener("click", (e) => { const b = e.target.closest("[data-del]"); if (b) { readDlg(); editing.list.splice(+b.dataset.del, 1); drawDlg(); } });
+$("addRow").onclick = () => { readDlg(); editing.list.push({ hours: 168, unit: "requests", limit: null }); drawDlg(); };
+$("cancel").onclick = () => $("dlg").close();
+$("dlgForm").addEventListener("submit", async (e) => { e.preventDefault(); readDlg(); settings.limits[editing.pid] = editing.list; await saveSettings(); $("dlg").close(); render(); });
+$("savePath").onclick = async () => { settings.dbPath = $("dbPath").value.trim() || DEFAULTS.dbPath; await saveSettings(); tick(); };
+$("profiles").onchange = async (e) => { settings.profiles = e.target.checked; await saveSettings(); tick(); };
+$("notify").onchange = async (e) => { settings.notify = e.target.checked; await saveSettings(); };
+$("refresh").onclick = () => tick();
+
+/* ---------- icon ---------- */
+function drawIcon() {
+  const c = document.createElement("canvas"); c.width = c.height = 256;
+  const g = c.getContext("2d");
+  g.fillStyle = "#1240e0"; g.beginPath(); g.roundRect(8, 8, 240, 240, 54); g.fill();
+  const bars = [["#3cc79f", 0.72], ["#f08a5d", 0.48], ["#e9ecf7", 0.3]];
+  bars.forEach(([col, f], i) => {
+    const y = 62 + i * 50;
+    g.fillStyle = "rgba(255,255,255,.18)"; g.beginPath(); g.roundRect(48, y, 160, 30, 15); g.fill();
+    g.fillStyle = col; g.beginPath(); g.roundRect(48, y, 160 * f, 30, 15); g.fill();
+  });
+  return c.toDataURL("image/png");
+}
+function trayIcon() {
+  const c = document.createElement("canvas"); c.width = c.height = 36;
+  const g = c.getContext("2d"); g.fillStyle = "#000";
+  [[0.85, 6], [0.55, 15], [0.35, 24]].forEach(([f, y]) => { g.beginPath(); g.roundRect(4, y, 28 * f, 6, 3); g.fill(); });
+  return c.toDataURL("image/png");
+}
+
+/* ---------- start ---------- */
+async function startLive() {
+  live = true; $("setup").hidden = true;
+  await loadSettings();
+  const st = await desktop.permissions.state();
+  if (st["menu-bar"] === "granted") { trayOn = true; desktop.tray.set({ icon: trayIcon(), title: "AI" }).catch(() => (trayOn = false)); }
+  notifyOn = st.notifications === "granted";
+  await tick();
+  clearInterval(timer); timer = setInterval(tick, 60000);
+}
+
+async function boot() {
+  desktop = await claude.use("desktop").catch(() => null);
+  if (desktop?.fs) {
+    desktop.app.dock.setIcon(drawIcon()).catch(console.error);
+    desktop.window.setOptions({ titleBarStyle: "hiddenInset", dragHeight: 36, width: 820, height: 760, minWidth: 380, minHeight: 480 }).catch(console.error);
+    const st = await desktop.permissions.state().catch(() => ({}));
+    if (st["full-access"] === "granted") return startLive();
+    rows = sample().map((r) => ({ ...r, pid: classify(r) })); render();
+    if (st["full-access"] === "unavailable") { $("problem").hidden = false; $("problemText").textContent = "This copy of the app can't get file access. Make sure you installed it from your own Claude account, then reopen it."; return; }
+    $("setup").hidden = false;
+    $("allow").onclick = async () => {
+      try {
+        const r = await desktop.permissions.request(["full-access", "menu-bar", "notifications"]);
+        if (r["full-access"] === "granted") startLive();
+        else { $("problem").hidden = false; $("problemText").textContent = "File access wasn't allowed, so the meter can't read Hermes. You can turn it on in the app's Permissions."; }
+      } catch (e) { $("problem").hidden = false; $("problemText").textContent = "Couldn't ask for access: " + e.message; }
+    };
+    return;
+  }
+  await loadSettings();
+  $("install").hidden = false;
+  const state = await desktop?.install?.state().catch(() => "unavailable");
+  if (state === "available" || (state === "installed" && desktop.install.open)) {
+    const b = $("installBtn"), open = state === "installed";
+    b.hidden = false; b.textContent = open ? "Open the app" : "Install as Mac app";
+    b.onclick = () => desktop.install[open ? "open" : "request"]().catch(console.error);
+  } else {
+    $("installText").textContent = "This is sample data. To read your own Hermes usage, open this page in the Claude desktop app on your Mac and choose Install as app.";
+  }
+  tick(); clearInterval(timer); timer = setInterval(tick, 60000);
+}
+
+rows = sample().map((r) => ({ ...r, pid: classify(r) })); render();
+if (window.claude?.use) boot(); else $("installText") && ($("install").hidden = false, $("installText").textContent = "This is sample data. To read your own Hermes usage, open this page in the Claude desktop app on your Mac and choose Install as app.");
+}
+</script>
+</body>
+</html>
