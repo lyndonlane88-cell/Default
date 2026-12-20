@@ -102,6 +102,7 @@ code{overflow-wrap:anywhere;font-size:14px}
       <label>Hermes command<input id="hermesCmd" type="text" spellcheck="false" value="hermes"></label>
       <button id="saveCmd" type="button">Save</button>
     </div>
+    <p class="sub" style="margin:10px 0 0">What the meter read: <span id="source">Sample data.</span></p>
     <label style="display:flex;gap:10px;align-items:center;margin-top:10px;color:var(--ink)"><input id="profiles" type="checkbox" style="width:22px;min-height:22px" checked><span>Also count Hermes profiles in <code>~/.hermes/profiles</code></span></label>
     <label style="display:flex;gap:10px;align-items:center;margin-top:4px;color:var(--ink)"><input id="notify" type="checkbox" style="width:22px;min-height:22px" checked><span>Notify me at 80% and 100% of a limit</span></label>
   </section>
@@ -159,7 +160,7 @@ function classify(r) {
 }
 
 let desktop = null, settings = structuredClone(DEFAULTS), rows = [], live = false, timer = null, trayOn = false, notifyOn = false;
-let account = {}, accountAt = 0;
+let account = {}, accountAt = 0, seen = [];
 const alerted = {};
 
 /* ---------- settings ---------- */
@@ -208,10 +209,18 @@ async function query(file, sql) {
 async function readHermes() {
   const since = Math.floor(Date.now() / 1000) - 31 * 86400;
   const out = [], problems = [];
+  seen = [];
   const files = await dbFiles();
   for (const f of files) {
     if (!(await desktop.fs.exists(f))) { problems.push("No Hermes database at " + f + ". Check the path in Settings."); continue; }
-    try { out.push(...await query(f, SQL_MODEL.replace("SINCE", since))); }
+    try {
+      const got = await query(f, SQL_MODEL.replace("SINCE", since));
+      if (!got.length) got.push(...await query(f, SQL_SESS.replace("SINCE", since)).catch(() => []));
+      out.push(...got);
+      const [a] = await query(f, "SELECT COUNT(*) AS n, MAX(last_seen) AS newest FROM session_model_usage").catch(() => [{}]);
+      const [b] = await query(f, "SELECT COUNT(*) AS n, MAX(COALESCE(ended_at, started_at)) AS newest FROM sessions").catch(() => [{}]);
+      seen.push({ f, usage: a?.n || 0, sessions: b?.n || 0, newest: Math.max(a?.newest || 0, b?.newest || 0) });
+    }
     catch (e) {
       if (/no such table/i.test(e.message)) {
         try { out.push(...await query(f, SQL_SESS.replace("SINCE", since))); } catch (e2) { problems.push("Couldn't read " + f + ": " + e2.message); }
@@ -369,6 +378,7 @@ async function tick(force) {
   rows = out.map((r) => ({ ...r, ts: Number(r.ts) || 0, pid: classify(r) }));
   $("problem").hidden = !problems.length;
   $("problemText").textContent = problems.join(" ");
+  $("source").textContent = seen.length ? seen.map((x) => `${x.f}: ${x.sessions} sessions, ${x.usage} usage records, newest ${x.newest ? new Date(x.newest * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "none"}`).join(" · ") : "Nothing read yet.";
   render();
 }
 
