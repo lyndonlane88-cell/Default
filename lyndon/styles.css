@@ -1,0 +1,127 @@
+/* Lyndon Lane: personal site. Light and dark follow the visitor's system. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #0c1222);
+  --ink: light-dark(#10182b, #eef2fb);
+  --soft: light-dark(#46516a, #b3bfd8);
+  --line: light-dark(#cdd5e5, #2c3852);
+  --blue: #1c4fc9;
+  --yellow: #ffcb1f;
+  --road: light-dark(#262c3a, #161b28);
+  /* hero illustration */
+  --sky: light-dark(#1c4fc9, #0a1330);
+  --sky-low: light-dark(#6fb1f5, #2a4a94);
+  --sun: light-dark(#ffe58a, #d9e2f7);
+  --city-far: light-dark(#5797e6, #1c3470);
+  --arch: light-dark(#ffffff, #c9d5ee);
+  --arch-low: light-dark(#c8dbf7, #8c9fc9);
+  --trees: light-dark(#1f6b4f, #0f3a33);
+  --metal: light-dark(#ffffff, #dbe4f6);
+  --metal-low: light-dark(#c8d8f3, #93a5cc);
+  --metal-far: light-dark(#a5bfe9, #7387b5);
+}
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
+
+* { box-sizing: border-box; min-width: 0; margin: 0; }
+html { scroll-behavior: smooth; }
+body { background: var(--bg); color: var(--ink); font: 17px/1.55 Overpass, "Segoe UI", Arial, sans-serif; overflow-x: clip; }
+img, svg { display: block; max-width: 100%; }
+a { color: inherit; text-underline-offset: 4px; }
+h1, h2 { font-weight: 800; line-height: 1.05; letter-spacing: -.02em; text-wrap: balance; }
+h2 { font-size: clamp(32px, 4.6vw, 52px); margin-bottom: 20px; }
+p { max-width: 58ch; }
+p + p { margin-top: 14px; }
+:focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; }
+
+.wrap { width: min(1240px, 100% - max(32px, 10vw)); margin-inline: auto; }
+.skip { position: absolute; left: -999px; z-index: 9; background: #fff; color: #10182b; padding: 12px; }
+.skip:focus { left: 8px; top: 8px; }
+.btn { display: inline-flex; align-items: center; min-height: 48px; padding: 4px 24px 0; border: 0; border-radius: 6px; background: var(--yellow); color: #10182b; font: 800 17px/1 Overpass, Arial, sans-serif; text-decoration: none; cursor: pointer; }
+.btn:hover { background: #ffdb5c; }
+.more { display: inline-flex; align-items: center; min-height: 48px; margin-left: 20px; font-weight: 600; }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(32px, 6vw, 88px); align-items: center; }
+section { padding-block: clamp(56px, 8vw, 112px); }
+
+/* Hero */
+.hero { position: relative; overflow: hidden; color: #fff; background: linear-gradient(var(--sky) 25%, var(--sky-low) 85%); display: flex; flex-direction: column; min-height: min(100svh, 900px); }
+header { display: flex; justify-content: space-between; align-items: center; gap: 8px 24px; padding-block: 16px; position: relative; z-index: 2; }
+header a { text-decoration: none; display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+header a:hover { text-decoration: underline; }
+.name { font-weight: 800; font-size: 20px; }
+nav { display: flex; gap: 28px; }
+.intro { position: relative; z-index: 2; padding-top: clamp(20px, 4vw, 56px); }
+h1 { font-size: clamp(52px, 9vw, 104px); }
+.intro p { font-size: clamp(18px, 2vw, 22px); line-height: 1.45; max-width: 34ch; margin: 14px 0 26px; }
+.plane { position: absolute; width: min(34vw, 540px); right: 5vw; top: 110px; transform: rotate(-9deg); }
+.scene { width: 100%; flex: 1 0 clamp(300px, 34vw, 480px); margin-top: -70px; }
+.dash { animation: drive 1.6s linear infinite; }
+.wheel path { transform-box: fill-box; transform-origin: center; animation: spin 1s linear infinite; }
+@keyframes drive { to { transform: translateX(-120px); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Boeing */
+figure { background: var(--blue); color: #fff; padding: clamp(16px, 2.5vw, 32px); border-radius: 10px; }
+figure svg { width: 100%; height: auto; }
+label { display: block; margin-top: 16px; font-weight: 600; }
+input[type=range] { width: 100%; height: 44px; accent-color: var(--yellow); cursor: pointer; }
+figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 20px; font-size: 14px; }
+output { font-weight: 800; font-size: 17px; }
+#flaws path { opacity: 0; transition: opacity .3s; }
+#flaws .found { opacity: 1; }
+
+/* FastLane */
+.fastlane { background: #0b1f33; color: #fff; }
+.fastlane .btn { margin-top: 26px; background: #e31b23; color: #fff; }
+.fastlane .btn:hover { background: #c4141b; }
+.facts p { font-size: 19px; }
+.facts b { display: block; font-size: clamp(56px, 8vw, 100px); line-height: 1; letter-spacing: -.03em; }
+.facts ul { list-style: none; padding: 0; margin-top: 24px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
+.facts li { padding: 12px 0 8px; border-top: 1px solid #ffffff40; font-weight: 600; font-size: 19px; }
+.creds { margin-top: clamp(48px, 6vw, 80px); }
+h3 { font-size: 24px; margin-bottom: 16px; }
+dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; }
+dl div { border-top: 4px solid #e31b23; padding-top: 14px; }
+dt { font-weight: 800; font-size: 24px; line-height: 1.2; }
+dd { color: #bfc5ca; }
+
+/* sniickrz */
+.clip { position: relative; display: block; border-radius: 10px; overflow: hidden; background: #000; }
+.clip img { width: 100%; height: auto; }
+.clip span { position: absolute; left: 16px; bottom: 16px; background: var(--yellow); color: #10182b; font-weight: 800; padding: 10px 16px 7px; border-radius: 6px; }
+.links { list-style: none; padding: 0; margin-top: 24px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
+.links a { display: flex; align-items: center; min-height: 52px; border-top: 1px solid var(--line); font-weight: 600; font-size: 19px; text-decoration: none; }
+.links a:hover { text-decoration: underline; }
+
+/* Contact */
+.contact { background: var(--yellow); color: #10182b; }
+.contact :focus-visible { outline-color: #10182b; }
+.contact p { font-size: 19px; }
+.mail { display: block; margin: 28px 0; font-weight: 800; font-size: clamp(24px, 4.1vw, 52px); line-height: 1.15; letter-spacing: -.02em; }
+.contact .btn { background: #10182b; color: #fff; }
+.contact .btn:hover { background: #2a3550; }
+
+footer { background: #262c3a; color: #fff; padding-block: 20px; }
+footer .wrap { display: flex; justify-content: space-between; align-items: center; }
+footer a { display: inline-flex; align-items: center; min-height: 44px; }
+
+@media (max-width: 800px) {
+  .two { grid-template-columns: minmax(0, 1fr); }
+  dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hero { min-height: 0; }
+  .scene { flex: none; height: 60vw; margin-top: -30px; }
+  .plane { width: 38vw; right: 4vw; top: 170px; }
+  .intro p { max-width: 30ch; }
+}
+@media (max-width: 560px) {
+  header { flex-wrap: wrap; padding-block: 10px; }
+  .name { display: none; }
+  nav { width: 100%; justify-content: space-between; gap: 8px; }
+  .scene { height: 75vw; margin-top: 0; }
+  .plane { width: 46vw; top: auto; bottom: 72vw; }
+  .intro .btn { margin-bottom: 28px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .dash, .wheel path { animation: none; }
+}
